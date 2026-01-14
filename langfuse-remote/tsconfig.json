@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noErrorTruncation": false,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "paths": {
+      "@/*": ["../vendor/langfuse/web/*"],
+      "@/src/*": ["../vendor/langfuse/web/src/*"]
+    },
+    "baseUrl": "."
+  },
+  "include": ["src/**/*"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "../vendor/langfuse/web/src/__e2e__",
+    "../vendor/langfuse/web/src/__tests__",
+    "../vendor/langfuse/**/*.test.ts",
+    "../vendor/langfuse/**/*.test.tsx",
+    "../vendor/langfuse/**/*.spec.ts",
+    "../vendor/langfuse/**/*.spec.tsx"
+  ]
+}

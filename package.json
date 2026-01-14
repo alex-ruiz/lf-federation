@@ -1,0 +1,21 @@
+{
+  "name": "langfuse-ui-federation",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter host dev\" \"pnpm --filter langfuse-remote dev\" \"pnpm --filter bff-server dev\"",
+    "build": "pnpm --filter langfuse-remote build && pnpm --filter host build && pnpm --filter bff-server build",
+    "start": "concurrently \"pnpm --filter host start\" \"pnpm --filter bff-server start\"",
+    "clean": "pnpm -r clean && rm -rf node_modules",
+    "update-langfuse": "git submodule update --remote vendor/langfuse"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@9.15.4"
+}
