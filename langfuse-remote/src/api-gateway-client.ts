@@ -5,15 +5,16 @@
  * using JWT authentication.
  */
 import { createTRPCReact } from '@trpc/react-query';
-import { httpBatchLink, loggerLink } from '@trpc/client';
+import { httpBatchLink, loggerLink, TRPCLink } from '@trpc/client';
+import { observable } from '@trpc/server/observable';
 import superjson from 'superjson';
-import { type inferRouterInputs, type inferRouterOutputs } from '@trpc/server';
+
+// --- MOCK DATA CONFIGURATION ---
+const ENABLE_MOCKS = true; // Toggle this to switch between Real API and Mocks
 
 // Helper to get access token from storage
-// In a real app, this might come from an Auth Provider hook
 const getAccessToken = () => {
   if (typeof window !== 'undefined') {
-    // Example: Reading from localStorage where your Auth provider stores it
     return localStorage.getItem('access_token') || '';
   }
   return '';
@@ -27,16 +28,9 @@ const getBaseUrl = () => {
   return '';
 };
 
-// Mock Router type to satisfy tRPC constraints without importing @trpc/server
-// We must explicitly define properties to avoid 'any' colliding with reserved words like 'Provider'
-interface AppRouter {
-  _def: any;
-  createCaller: any;
-  traces: any;
-  projects: any;
-  models: any;
-  annotationQueueItems: any;
-}
+// Define AppRouter type as any to avoid server-side dependencies
+// In production, this would be imported from your actual backend type definitions
+type AppRouter = any;
 
 /**
  * The API Gateway Client
@@ -44,16 +38,113 @@ interface AppRouter {
 export const api = createTRPCReact<AppRouter>();
 
 /**
- * Direct API client for usage outside hooks
+ * Mock Link for local development without backend
  */
-export const directApi = {
-  // Mock implementations if needed, or real ones
-  example: () => console.log('Direct API call'),
+const mockLink: TRPCLink<AppRouter> = () => {
+  return ({ next, op }) => {
+    return observable((observer) => {
+      console.log(`[MockLink] Request: ${op.path} (${op.type})`, op.input);
+
+      // Simulate network delay
+      setTimeout(() => {
+        let data: any = null;
+
+        // --- Mock: TRACES ---
+        if (op.path === 'traces.all' || op.path === 'traces') {
+          data = {
+            traces: Array.from({ length: 10 }).map((_, i) => ({
+              id: `trace-mock-${i}`,
+              timestamp: new Date(Date.now() - i * 3600000).toISOString(),
+              name: `Mock Trace ${i + 1}`,
+              latency: Math.random() * 2,
+              status: Math.random() > 0.2 ? 'SUCCESS' : 'ERROR',
+              sessionId: `session-${i}`,
+              release: '1.0.0',
+              version: '2.0',
+              userId: `user-${i}`,
+              metadata: { key: 'value' },
+              tags: ['mock', 'dev'],
+              public: true,
+              bookmarked: false,
+              scores: [],
+              input: { prompt: 'Hello mock' },
+              output: { completion: 'Mock response' },
+            })),
+            meta: {
+              page: 1,
+              limit: 50,
+              totalItems: 100,
+              totalPages: 2
+            }
+          };
+        }
+
+        // --- Mock: DASHBOARD EXECUTE QUERY ---
+        else if (op.path === 'dashboard.executeQuery') {
+          // Check if this is a traces or observations query based on the input
+          const query = op.input?.query;
+          const isObservations = query?.view === 'observations';
+
+          console.log('[MockLink] Dashboard query detected:', {
+            view: query?.view,
+            isObservations,
+            dimensions: query?.dimensions,
+            fromTimestamp: query?.fromTimestamp,
+            toTimestamp: query?.toTimestamp
+          });
+
+          // Determine date range from query or use defaults
+          const toDate = query?.toTimestamp ? new Date(query.toTimestamp) : new Date();
+          const fromDate = query?.fromTimestamp ? new Date(query.fromTimestamp) : new Date(toDate.getTime() - 30 * 24 * 3600000);
+          const daysDiff = Math.ceil((toDate.getTime() - fromDate.getTime()) / (24 * 3600000));
+          const numDataPoints = Math.max(daysDiff, 1);
+
+          if (isObservations && query?.dimensions?.some((d: any) => d.field === 'level')) {
+            // Mock observations data with level dimension
+            data = Array.from({ length: numDataPoints }).map((_, i) => {
+              const date = new Date(fromDate.getTime() + i * 24 * 3600000);
+              const level = i % 3 === 0 ? 'DEFAULT' : i % 3 === 1 ? 'WARNING' : 'ERROR';
+              return {
+                time_dimension: date.toISOString(),
+                count_count: Math.floor(Math.random() * 30) + 5,
+                level: level,
+              };
+            });
+          } else {
+            // Mock traces data (simple count without dimensions)
+            data = Array.from({ length: numDataPoints }).map((_, i) => {
+              const date = new Date(fromDate.getTime() + i * 24 * 3600000);
+              return {
+                time_dimension: date.toISOString(),
+                count_count: Math.floor(Math.random() * 50) + 10,
+              };
+            });
+          }
+
+          console.log('[MockLink] Returning dashboard data:', data.length, 'items', data.slice(0, 2));
+        }
+
+        // --- Fallback types ---
+        else {
+          console.warn(`[MockLink] Unhandled path: ${op.path}`);
+          data = {};
+        }
+
+        observer.next({
+          result: {
+            type: 'data',
+            data: data,
+          },
+        });
+        observer.complete();
+      }, 500);
+    });
+  };
 };
+
 
 /**
  * Configuration for the tRPC client
- * Used by the wrapping Provider
  */
 export const trpcClientConfig = {
   links: [
@@ -62,18 +153,19 @@ export const trpcClientConfig = {
         process.env.NODE_ENV === 'development' ||
         (opts.direction === 'down' && opts.result instanceof Error),
     }),
-    httpBatchLink({
-      url: `${getBaseUrl()}/api/langfuse/trpc`, // Matches Gateway route
-      transformer: superjson, // Transformer lives here in v10/v11
-      headers() {
-        const token = getAccessToken();
-        return {
-          // JWT Authentication
-          Authorization: token ? `Bearer ${token}` : undefined,
-          'x-source': 'langfuse-remote',
-        };
-      },
-    }),
+    ENABLE_MOCKS
+      ? mockLink
+      : httpBatchLink({
+        url: `${getBaseUrl()}/api/langfuse/trpc`,
+        transformer: superjson, // Transformer belongs in the link in v11
+        headers() {
+          const token = getAccessToken();
+          return {
+            Authorization: token ? `Bearer ${token}` : undefined,
+            'x-source': 'langfuse-remote',
+          };
+        },
+      }),
   ],
 };
 
@@ -83,5 +175,6 @@ export const getPathnameWithoutBasePath = () => {
   return '';
 };
 
-export type RouterInputs = inferRouterInputs<AppRouter>;
-export type RouterOutputs = inferRouterOutputs<AppRouter>;
+// Export simple types for compatibility
+export type RouterInputs = any;
+export type RouterOutputs = any;

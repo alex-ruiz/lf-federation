@@ -23,11 +23,17 @@ module.exports = {
       buffer: false,
     },
     alias: {
+      // Process polyfill - must be first to take precedence
+      'process/browser': require.resolve('process/browser'),
+
       // CRITICAL: API interception - same as host
       '@/src/utils/api': path.resolve(__dirname, './src/api-gateway-client.ts'),
 
-      // Langfuse shared package
-      '@langfuse/shared': path.resolve(__dirname, '../vendor/langfuse/packages/shared/src/index.ts'),
+      // Langfuse shared package - use wrapper to add missing exports
+      '@langfuse/shared': path.resolve(__dirname, './src/langfuse-shared-wrapper.ts'),
+
+      // PostHog analytics - disable with shim (no-op implementation)
+      '@/src/features/posthog-analytics/usePostHogClientCapture': path.resolve(__dirname, './src/langfuse-shims.ts'),
 
       // Langfuse imports
       '@/src/components': path.resolve(__dirname, '../vendor/langfuse/web/src/components'),
@@ -72,15 +78,23 @@ module.exports = {
     ],
   },
   plugins: [
+    new rspack.ProvidePlugin({
+      process: 'process/browser',
+    }),
     new rspack.DefinePlugin({
       'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development'),
       'process.env.BFF_URL': JSON.stringify(process.env.BFF_URL || 'http://localhost:3001'),
+      'process.env.NEXTAUTH_URL': JSON.stringify('http://localhost:3000'),
+      'process.env.NEXT_PUBLIC_GATEWAY_URL': JSON.stringify('http://localhost:8080'),
     }),
     new rspack.container.ModuleFederationPlugin({
       name: 'langfuseRemote',
       filename: 'remoteEntry.js',
       exposes: {
         './TracesTableStandalone': './src/components/TracesTableStandalone.tsx',
+        './SmartTracesTable': './src/components/SmartTracesTable.tsx',
+        './SmartTracesChart': './src/components/SmartTracesChart.tsx',
+        './SimpleTest': './src/components/SimpleTest.tsx',
         //
         './ui/Button': '../vendor/langfuse/web/src/components/ui/button.tsx',
         './ui/Badge': '../vendor/langfuse/web/src/components/ui/badge.tsx',
@@ -106,6 +120,10 @@ module.exports = {
         'react-router-dom': {
           singleton: true,
           requiredVersion: '^7.12.0',
+        },
+        'use-query-params': {
+          singleton: true,
+          requiredVersion: '^2.2.2',
         },
         '@tanstack/react-query': {
           singleton: true,

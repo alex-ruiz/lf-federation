@@ -69,7 +69,7 @@ declare module 'langfuseRemote/ui/Alert' {
 declare module 'langfuseRemote/ui/Input' {
   import { ComponentType, InputHTMLAttributes } from 'react';
 
-  export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {}
+  export interface InputProps extends InputHTMLAttributes<HTMLInputElement> { }
 
   const Input: ComponentType<InputProps>;
   export { Input };
@@ -78,7 +78,7 @@ declare module 'langfuseRemote/ui/Input' {
 declare module 'langfuseRemote/ui/Label' {
   import { ComponentType, LabelHTMLAttributes } from 'react';
 
-  export interface LabelProps extends LabelHTMLAttributes<HTMLLabelElement> {}
+  export interface LabelProps extends LabelHTMLAttributes<HTMLLabelElement> { }
 
   const Label: ComponentType<LabelProps>;
   export { Label };
@@ -165,4 +165,28 @@ declare module 'langfuseRemote/LevelCountsDisplay' {
 
   const LevelCountsDisplay: ComponentType<LevelCountsDisplayProps>;
   export default LevelCountsDisplay;
+}
+
+declare module 'langfuseRemote/SmartTracesTable' {
+  import { ComponentType } from 'react';
+
+  export interface SmartTracesTableProps {
+    projectId: string;
+    accessToken?: string;
+    jwt?: string;
+  }
+
+  const SmartTracesTable: ComponentType<SmartTracesTableProps>;
+  export default SmartTracesTable;
+}
+
+declare module 'langfuseRemote/SmartTracesChart' {
+  import { ComponentType } from 'react';
+
+  export interface SmartTracesChartProps {
+    projectId: string;
+  }
+
+  const SmartTracesChart: ComponentType<SmartTracesChartProps>;
+  export default SmartTracesChart;
 }

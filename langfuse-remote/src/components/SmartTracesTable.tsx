@@ -10,6 +10,7 @@ import React, { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { QueryParamProvider } from 'use-query-params';
 import { WindowHistoryAdapter } from 'use-query-params/adapters/window';
+import { BrowserRouter } from 'react-router-dom';
 
 import { api, trpcClientConfig } from '../api-gateway-client';
 
@@ -43,19 +44,21 @@ export const SmartTracesTable = (props: SmartTracesTableProps) => {
   return (
     <api.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
-        <QueryParamProvider adapter={WindowHistoryAdapter}>
-          <div className="langfuse-remote-embedded flex flex-col h-full w-full bg-background text-foreground">
-             <div className="p-4 border-b">
-               <h2 className="text-lg font-semibold">Remote Traces (Gateway Mode)</h2>
-               <p className="text-sm text-muted-foreground">
-                 Connected directly to Gateway • JWT Auth
-               </p>
-             </div>
-             <div className="flex-1 overflow-auto p-4">
-               <TracesTable projectId={props.projectId} />
-             </div>
-          </div>
-        </QueryParamProvider>
+        <BrowserRouter>
+          <QueryParamProvider adapter={WindowHistoryAdapter}>
+            <div className="langfuse-remote-embedded flex flex-col h-full w-full bg-background text-foreground">
+               <div className="p-4 border-b">
+                 <h2 className="text-lg font-semibold">Remote Traces (Gateway Mode)</h2>
+                 <p className="text-sm text-muted-foreground">
+                   Connected directly to Gateway • JWT Auth
+                 </p>
+               </div>
+               <div className="flex-1 overflow-auto p-4">
+                 <TracesTable projectId={props.projectId} />
+               </div>
+            </div>
+          </QueryParamProvider>
+        </BrowserRouter>
       </QueryClientProvider>
     </api.Provider>
   );
